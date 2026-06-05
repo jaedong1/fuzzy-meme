@@ -1,0 +1,66 @@
+name: PR 검증
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+  merge_group:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: 파이썬 프로젝트 검증
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 소스 체크아웃
+        uses: actions/checkout@v4
+
+      - name: 파이썬 설정
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 의존성 설치
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pytest ruff mypy
+          if [ -f requirements-dev.txt ]; then
+            python -m pip install -r requirements-dev.txt
+          elif [ -f requirements.txt ]; then
+            python -m pip install -r requirements.txt
+          elif [ -f pyproject.toml ]; then
+            python -m pip install -e . || echo "프로젝트 패키지 설치를 건너뛰고 검증 도구만 사용합니다."
+          else
+            echo "의존성 파일이 없어 검증 도구만 사용합니다."
+          fi
+
+      - name: 린트
+        run: |
+          python -m ruff check .
+
+      - name: 타입 검사
+        run: |
+          if [ -d src ]; then
+            python -m mypy src
+          else
+            echo "src 디렉터리가 아직 없어 구현 시작 전까지 mypy를 건너뜁니다."
+          fi
+
+      - name: 테스트
+        run: |
+          if [ -d tests ]; then
+            python -m pytest
+          else
+            echo "tests 디렉터리가 아직 없어 첫 TDD 테스트가 추가될 때까지 pytest를 건너뜁니다."
+          fi
