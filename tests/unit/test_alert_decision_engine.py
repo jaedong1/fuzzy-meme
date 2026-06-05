@@ -1,5 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
+from pytest import approx
+
 from occupant_safety.decision.engine import AlertDecisionEngine
 from occupant_safety.decision.models import AlertSeverity, AlertType, DecisionOutcome
 from occupant_safety.detection.models import OccupantClass, OccupantObservation
@@ -8,16 +10,21 @@ from occupant_safety.vehicle.models import VehicleState
 NOW = datetime(2026, 6, 5, 12, 0, tzinfo=UTC)
 
 
-def locked_vehicle_state(**overrides: object) -> VehicleState:
-    values: dict[str, object] = {
-        "ignition_on": False,
-        "locked": True,
-        "driver_present": False,
-        "cabin_temperature_celsius": 26.0,
-        "timestamp": NOW,
-    }
-    values.update(overrides)
-    return VehicleState(**values)
+def locked_vehicle_state(
+    *,
+    ignition_on: bool = False,
+    locked: bool = True,
+    driver_present: bool = False,
+    cabin_temperature_celsius: float = 26.0,
+    timestamp: datetime = NOW,
+) -> VehicleState:
+    return VehicleState(
+        ignition_on=ignition_on,
+        locked=locked,
+        driver_present=driver_present,
+        cabin_temperature_celsius=cabin_temperature_celsius,
+        timestamp=timestamp,
+    )
 
 
 def observation(
@@ -48,7 +55,7 @@ def test_ut_001_child_detection_in_locked_vehicle_creates_high_severity_alert() 
     assert decision.severity is AlertSeverity.HIGH
     assert decision.reason == "어린이 감지 신뢰도가 임계값 이상이고 차량이 위험 상태입니다."
     assert decision.observation_class is OccupantClass.CHILD
-    assert decision.observation_confidence == 0.91
+    assert decision.observation_confidence == approx(0.91)
     assert decision.vehicle_locked is True
     assert decision.ignition_on is False
     assert decision.driver_present is False
@@ -67,7 +74,7 @@ def test_ut_002_pet_detection_in_hot_locked_vehicle_creates_high_severity_alert(
     assert decision.alert_type is AlertType.PET_LEFT_IN_VEHICLE
     assert decision.severity is AlertSeverity.HIGH
     assert decision.reason == "애완동물 감지 신뢰도가 임계값 이상이고 실내 온도가 위험 수준입니다."
-    assert decision.cabin_temperature_celsius == 35.0
+    assert decision.cabin_temperature_celsius == approx(35.0)
 
 
 def test_ut_003_unknown_or_low_confidence_observation_is_not_treated_as_safe() -> None:
